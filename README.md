@@ -287,3 +287,15 @@ generators, evaluation metric math, CLI output, and the API via TestClient.
 PolyForm Noncommercial License 1.0.0 — see [LICENSE](LICENSE).
 
 Free for local, personal, research, educational and other non-commercial use. Commercial use is not permitted without prior written permission from Muhammad Huraiz Asghar.
+
+
+## Troubleshooting
+
+### The API abstained instead of answering
+
+An abstention is an expected safety outcome, not by itself a server error: it means the indexed evidence was insufficient or did not support a verified answer. Before retrying:
+
+1. Call `GET /health` and confirm the service is up and the indexed-document count is not zero.
+2. Check that the corpus actually contains material about the question; if it does not, index relevant source documents first.
+3. Rephrase the question using terms that appear in the source material, so retrieval can find supporting chunks.
+4. If the answer still abstains, read the explicit abstention reason in the response — it distinguishes weak retrieval from claims that failed verification.
