@@ -11,7 +11,11 @@ import re
 from dataclasses import dataclass
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+(?:'[a-z]+)?")
-_NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?%?")
+# A leading minus is part of the number only when it is not glued to a
+# preceding word or number, so "-5 degrees" keeps its sign while the
+# range "5-10" still yields two positive numbers. The Unicode minus
+# (U+2212), common in copied text, is treated the same way.
+_NUMBER_RE = re.compile(r"(?<![\w.])(?:-|\u2212)?\d[\d,]*(?:\.\d+)?%?")
 _ENTITY_RE = re.compile(r"\b(?:[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+|[A-Z]{2,})\b")
 
 # Function words and question words carry no topical signal for coverage or
@@ -139,7 +143,10 @@ def _append_span(spans: list[SentenceSpan], text: str, start: int, end: int) -> 
 
 def extract_numbers(text: str) -> list[str]:
     """Numbers in text, normalised (commas removed) for exact comparison."""
-    return [match.replace(",", "") for match in _NUMBER_RE.findall(text)]
+    return [
+        match.replace(",", "").replace("\u2212", "-")
+        for match in _NUMBER_RE.findall(text)
+    ]
 
 
 def extract_entities(text: str) -> list[str]:

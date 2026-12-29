@@ -1,3 +1,4 @@
+from citation_verified_rag_api.text import extract_numbers
 from citation_verified_rag_api.types import Chunk
 from citation_verified_rag_api.verification import NUMBER_MISMATCH_CAP, LexicalClaimVerifier
 
@@ -91,3 +92,26 @@ def test_inflection_does_not_break_coverage():
     # stored->stor vs stores->stor, irrigated->irrigat vs irrigation->irrigation:
     # most content words still match despite inflection.
     assert result.coverage >= 0.6
+
+
+def test_signed_number_mismatch_is_hard_failure():
+    # A claim of -5 must not be verified by evidence saying 5: the sign
+    # is part of the number, not punctuation to discard.
+    evidence = Chunk(
+        id="d::chunk-000", document_id="d", title="D",
+        text="The night temperature fell to 5 degrees in the valley.",
+        start_offset=0, end_offset=54, index=0,
+    )
+    result = verifier.verify(
+        "The night temperature fell to -5 degrees in the valley.", [evidence]
+    )
+    assert not result.supported
+    assert result.missing_numbers == ("-5",)
+    assert result.score <= NUMBER_MISMATCH_CAP
+
+
+def test_extract_numbers_keeps_sign_but_not_range_dash():
+    assert extract_numbers("fell to -5 degrees") == ["-5"]
+    assert extract_numbers("between 5-10 degrees") == ["5", "10"]
+    assert extract_numbers("a change of \u22123.5% overall") == ["-3.5%"]
+    assert extract_numbers("about 3,180 kilometres") == ["3180"]
