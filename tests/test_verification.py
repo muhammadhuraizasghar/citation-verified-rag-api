@@ -115,3 +115,31 @@ def test_extract_numbers_keeps_sign_but_not_range_dash():
     assert extract_numbers("between 5-10 degrees") == ["5", "10"]
     assert extract_numbers("a change of \u22123.5% overall") == ["-3.5%"]
     assert extract_numbers("about 3,180 kilometres") == ["3180"]
+
+
+def test_extract_numbers_normalises_equivalent_writings():
+    # The same figure written differently in claim and evidence must
+    # compare equal, or the hard check rejects correct claims.
+    assert extract_numbers("about 3.50 kilometres") == ["3.5"]
+    assert extract_numbers("rose .5 metres") == ["0.5"]
+    assert extract_numbers("rose 0.500 metres") == ["0.5"]
+    assert extract_numbers("stores 1e6 litres") == ["1000000"]
+    assert extract_numbers("stores 1,000,000 litres") == ["1000000"]
+    assert extract_numbers("a change of -0.0 degrees") == ["0"]
+    # Percent stays distinct from a bare number.
+    assert extract_numbers("grew 50% overall") == ["50%"]
+    assert extract_numbers("grew 50 overall") == ["50"]
+
+
+def test_number_written_differently_still_verifies():
+    evidence = Chunk(
+        id="d::chunk-000", document_id="d", title="D",
+        text="The canal is 3.50 kilometres long and stores 1e6 litres.",
+        start_offset=0, end_offset=57, index=0,
+    )
+    result = verifier.verify(
+        "The canal is 3.5 kilometres long and stores 1,000,000 litres.",
+        [evidence],
+    )
+    assert result.missing_numbers == ()
+    assert result.supported

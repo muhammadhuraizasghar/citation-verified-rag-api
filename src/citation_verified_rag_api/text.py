@@ -9,13 +9,18 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+(?:'[a-z]+)?")
 # A leading minus is part of the number only when it is not glued to a
 # preceding word or number, so "-5 degrees" keeps its sign while the
 # range "5-10" still yields two positive numbers. The Unicode minus
-# (U+2212), common in copied text, is treated the same way.
-_NUMBER_RE = re.compile(r"(?<![\w.])(?:-|\u2212)?\d[\d,]*(?:\.\d+)?%?")
+# (U+2212), common in copied text, is treated the same way. Leading-dot
+# decimals (".5") and scientific notation ("1e6") are numbers too; without
+# them a claim could state a figure the hard check never even sees.
+_NUMBER_RE = re.compile(
+    r"(?<![\w.])(?:-|\u2212)?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?%?"
+)
 _ENTITY_RE = re.compile(r"\b(?:[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+|[A-Z]{2,})\b")
 
 # Function words and question words carry no topical signal for coverage or
@@ -142,11 +147,27 @@ def _append_span(spans: list[SentenceSpan], text: str, start: int, end: int) -> 
 
 
 def extract_numbers(text: str) -> list[str]:
-    """Numbers in text, normalised (commas removed) for exact comparison."""
-    return [
-        match.replace(",", "").replace("\u2212", "-")
-        for match in _NUMBER_RE.findall(text)
-    ]
+    """Numbers in text, normalised to a canonical form for comparison.
+
+    The same value written differently must compare equal, or the number
+    hard check rejects correct claims: "3.50" and "3.5", ".5" and "0.5",
+    "1e6" and "1,000,000" all normalise to one form. A trailing "%" is
+    kept, so "50%" still differs from a bare "50".
+    """
+    return [_normalise_number(match) for match in _NUMBER_RE.findall(text)]
+
+
+def _normalise_number(raw: str) -> str:
+    percent = raw.endswith("%")
+    cleaned = raw.rstrip("%").replace(",", "").replace("\u2212", "-")
+    try:
+        value = Decimal(cleaned)
+    except InvalidOperation:
+        return cleaned + ("%" if percent else "")
+    if value == 0:
+        value = Decimal(0)  # "-0.0" and "0" are the same figure
+    # normalize() strips trailing zeros; format "f" avoids "1E+6" output.
+    return format(value.normalize(), "f") + ("%" if percent else "")
 
 
 def extract_entities(text: str) -> list[str]:
