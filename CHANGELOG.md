@@ -5,8 +5,29 @@ Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- Ingesting the same document id twice in one batch no longer double
+  counts the document or leaves chunk ids from the superseded version in
+  the ingest report. The last version in the batch wins, and the report
+  describes only that final state.
+- Number verification now normalises equivalent writings before the exact
+  match, so a claim stating 3.5, 0.5 or 1,000,000 verifies against
+  evidence written as 3.50, .5 or 1e6. Leading-dot decimals and scientific
+  notation are recognised as numbers at all; previously ".5" was invisible
+  to the hard check and "1e6" was read as 1. Percent figures stay distinct
+  from bare numbers, and signed figures keep their sign.
+
 ### Added
 
+- Corpus JSON loading validates each entry and fails with the entry index
+  and offending field named, instead of a bare KeyError or a null title
+  silently becoming the string "None".
+- `examples/load_your_corpus.py`: runnable example that loads a corpus
+  JSON file, indexes it, and shows a verified answer next to an
+  abstention on a question the corpus cannot answer.
+- Direct tests for the shared text utilities (stemming, entities,
+  negation, sentence offsets) and for corpus loading.
 - Troubleshooting guidance for abstention responses: what an abstention
   means, how to check the health endpoint and indexed-document count, and
   when to rephrase or index more source material before retrying.
