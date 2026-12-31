@@ -195,3 +195,14 @@ def test_query_rejects_non_positive_limits(pipeline, kwargs):
     # (top_k) or produce an answer anyway (max_sentences).
     with pytest.raises(ValueError):
         pipeline.query("When was Tarbela Dam completed?", **kwargs)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"chunk_max_chars": 0}, {"chunk_overlap_chars": 600},
+    {"chunk_overlap_chars": -1}, {"default_top_k": 0},
+    {"max_answer_sentences": 0}, {"min_retrieval_score": 1.5},
+    {"min_evidence_score": -0.1},
+])
+def test_pipeline_config_rejects_invalid_values(kwargs):
+    with pytest.raises(ValueError):
+        PipelineConfig(**kwargs)

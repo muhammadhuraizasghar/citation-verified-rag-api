@@ -43,6 +43,22 @@ class PipelineConfig:
     min_evidence_score: float = 0.6
     unsupported_policy: Literal["drop", "flag"] = "drop"
 
+    def __post_init__(self) -> None:
+        # Fail at construction, not midway through the first ingest or
+        # query: an out-of-range threshold silently changes abstention
+        # behaviour (min_evidence_score=2 abstains on everything).
+        if self.chunk_max_chars <= 0:
+            raise ValueError("chunk_max_chars must be positive")
+        if not 0 <= self.chunk_overlap_chars < self.chunk_max_chars:
+            raise ValueError("chunk_overlap_chars must be >= 0 and < chunk_max_chars")
+        if self.default_top_k <= 0:
+            raise ValueError("default_top_k must be positive")
+        if self.max_answer_sentences <= 0:
+            raise ValueError("max_answer_sentences must be positive")
+        for name in ("min_retrieval_score", "min_evidence_score"):
+            if not 0.0 <= getattr(self, name) <= 1.0:
+                raise ValueError(f"{name} must be within [0, 1]")
+
 
 class RagPipeline:
     """Citation-verified retrieval-augmented answering over ingested docs."""
