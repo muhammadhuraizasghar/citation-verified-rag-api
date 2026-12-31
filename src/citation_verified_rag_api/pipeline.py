@@ -155,8 +155,17 @@ class RagPipeline:
     ) -> QueryResult:
         if not question.strip():
             raise ValueError("question must not be empty")
-        top_k = top_k or self.config.default_top_k
-        max_sentences = max_sentences or self.config.max_answer_sentences
+        # Explicit limits must be honoured or rejected, never silently
+        # replaced by defaults: top_k=0 previously fell back to the
+        # default depth, so a caller asking for no retrieval got answers.
+        if top_k is not None and top_k <= 0:
+            raise ValueError("top_k must be positive")
+        if max_sentences is not None and max_sentences <= 0:
+            raise ValueError("max_sentences must be positive")
+        top_k = self.config.default_top_k if top_k is None else top_k
+        max_sentences = (
+            self.config.max_answer_sentences if max_sentences is None else max_sentences
+        )
 
         with self._lock:
             retrieved = self._index.search(question, top_k=top_k)

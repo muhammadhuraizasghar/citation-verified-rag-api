@@ -186,3 +186,12 @@ def test_duplicate_id_in_one_batch_leaves_no_stale_chunk_ids():
     # No chunk id from the superseded long version survives in the report.
     assert report.chunk_ids == live_ids
     assert pipe.chunk_count == 1
+
+
+@pytest.mark.parametrize("kwargs", [{"top_k": 0}, {"top_k": -1},
+                                    {"max_sentences": 0}, {"max_sentences": -2}])
+def test_query_rejects_non_positive_limits(pipeline, kwargs):
+    # Explicit zero/negative limits used to fall back to the defaults
+    # (top_k) or produce an answer anyway (max_sentences).
+    with pytest.raises(ValueError):
+        pipeline.query("When was Tarbela Dam completed?", **kwargs)
