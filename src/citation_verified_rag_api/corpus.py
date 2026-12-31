@@ -151,13 +151,29 @@ def load_sample_corpus() -> list[Document]:
 
 
 def load_corpus_json(path: str | Path) -> list[Document]:
-    """Load documents from a JSON file: a list of {id, title, text} objects."""
+    """Load documents from a JSON file: a list of {id, title, text} objects.
+
+    Malformed entries raise ``ValueError`` naming the entry index and the
+    offending field, instead of a bare ``KeyError``/``TypeError`` or a
+    silently stringified ``null`` title. Extra fields are ignored so
+    corpora can carry their own metadata alongside the required keys.
+    """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, list):
         raise ValueError("corpus file must contain a JSON list of documents")
     documents: list[Document] = []
-    for entry in data:
-        documents.append(
-            Document(id=str(entry["id"]), title=str(entry["title"]), text=str(entry["text"]))
-        )
+    for index, entry in enumerate(data):
+        if not isinstance(entry, dict):
+            raise ValueError(
+                f"corpus entry {index} must be an object with id, title and text"
+            )
+        fields: dict[str, str] = {}
+        for field in ("id", "title", "text"):
+            value = entry.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"corpus entry {index}: {field!r} must be a non-empty string"
+                )
+            fields[field] = value
+        documents.append(Document(**fields))
     return documents
