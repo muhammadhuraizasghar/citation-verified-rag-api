@@ -6,7 +6,7 @@ from citation_verified_rag_api import (
     RagPipeline,
     load_sample_corpus,
 )
-from citation_verified_rag_api.types import GeneratedSentence, ScoredChunk
+from citation_verified_rag_api.types import Document, GeneratedSentence, ScoredChunk
 
 
 def test_answerable_question_returns_verified_cited_claims(pipeline):
@@ -133,3 +133,56 @@ def test_ingest_report_counts(pipeline):
     docs = pipeline.list_documents()
     assert {d["id"] for d in docs} == {d.id for d in load_sample_corpus()}
     assert pipeline.chunks_for_document("no-such-doc") is None
+
+
+def test_duplicate_id_in_one_batch_last_version_wins():
+    pipe = RagPipeline()
+    report = pipe.ingest(
+        [
+            Document(
+                id="policy",
+                title="Policy",
+                text="The Zorblax scheme stores water for the northern canals.",
+            ),
+            Document(
+                id="policy",
+                title="Policy",
+                text="The Qwixil scheme stores water for the southern canals.",
+            ),
+        ]
+    )
+    # The report describes the final state only: one document, and the
+    # intra-batch overwrite is not counted as replacing a stored document.
+    assert report.documents_ingested == 1
+    assert report.documents_replaced == 0
+    assert pipe.document_count == 1
+    live_ids = [chunk.id for chunk in pipe.chunks_for_document("policy")]
+    assert report.chunk_ids == live_ids
+    assert report.chunks_created == len(live_ids)
+    result = pipe.query("Which scheme stores water for the southern canals?")
+    assert not result.abstained
+    assert "Qwixil" in result.answer
+    assert "Zorblax" not in result.answer
+
+
+def test_duplicate_id_in_one_batch_leaves_no_stale_chunk_ids():
+    pipe = RagPipeline(config=PipelineConfig(chunk_max_chars=120, chunk_overlap_chars=0))
+    long_version = " ".join(
+        f"Sentence {i} describes the Zorblax reservoir level in detail."
+        for i in range(12)
+    )
+    report = pipe.ingest(
+        [
+            Document(id="levels", title="Levels", text=long_version),
+            Document(
+                id="levels",
+                title="Levels",
+                text="The Qwixil reservoir is the only level reported now.",
+            ),
+        ]
+    )
+    live_ids = [chunk.id for chunk in pipe.chunks_for_document("levels")]
+    assert len(live_ids) == 1
+    # No chunk id from the superseded long version survives in the report.
+    assert report.chunk_ids == live_ids
+    assert pipe.chunk_count == 1

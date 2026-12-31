@@ -74,11 +74,19 @@ class RagPipeline:
         """Ingest documents, replacing any with the same id.
 
         Re-ingesting an id replaces its chunks, so callers can update a
-        document without a separate delete operation.
+        document without a separate delete operation. If one batch carries
+        the same id more than once, the last version wins and the report
+        describes only that final state: counts and chunk ids never include
+        a superseded version from earlier in the same batch.
         """
+        # Last version of each id wins, keeping first-seen order so the
+        # report order stays stable for callers diffing chunk ids.
+        unique: dict[str, Document] = {}
+        for document in documents:
+            unique[document.id] = document
         report = IngestReport()
         with self._lock:
-            for document in documents:
+            for document in unique.values():
                 if document.id in self._documents:
                     report.documents_replaced += 1
                 chunks = chunk_document(
