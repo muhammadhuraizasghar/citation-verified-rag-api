@@ -143,3 +143,11 @@ def test_number_written_differently_still_verifies():
     )
     assert result.missing_numbers == ()
     assert result.supported
+
+
+def test_repeated_missing_number_is_reported_once():
+    result = verifier.verify(
+        "The dam was completed in 1999 and reopened in 1999.", [EVIDENCE]
+    )
+    assert result.missing_numbers == ("1999",)
+    assert not result.supported

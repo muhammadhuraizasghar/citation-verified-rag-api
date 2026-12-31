@@ -86,9 +86,15 @@ class LexicalClaimVerifier:
 
         # --- number exact-match (hard check) ---
         evidence_numbers = set(extract_numbers(evidence_text))
+        # dict.fromkeys de-duplicates while keeping claim order: a
+        # number repeated in the claim is one missing fact, and listing
+        # it twice makes reasons and API responses noisy.
         missing_numbers = tuple(
-            number for number in extract_numbers(claim_text)
-            if number not in evidence_numbers
+            dict.fromkeys(
+                number
+                for number in extract_numbers(claim_text)
+                if number not in evidence_numbers
+            )
         )
         if missing_numbers:
             score = min(score, NUMBER_MISMATCH_CAP)
@@ -99,8 +105,11 @@ class LexicalClaimVerifier:
         # --- entity presence (soft penalty) ---
         evidence_lower = evidence_text.lower()
         missing_entities = tuple(
-            entity for entity in extract_entities(claim_text)
-            if entity.lower() not in evidence_lower
+            dict.fromkeys(
+                entity
+                for entity in extract_entities(claim_text)
+                if entity.lower() not in evidence_lower
+            )
         )
         if missing_entities:
             penalty = min(
