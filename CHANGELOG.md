@@ -7,6 +7,16 @@ Keep a Changelog, and versions follow semantic versioning.
 
 ### Fixed
 
+- Explicit non-positive `top_k` / `max_sentences` query limits are now
+  rejected instead of silently falling back to defaults, and
+  `PipelineConfig` validates its thresholds and chunking parameters at
+  construction.
+- Whitespace-only API fields (document id/title/text, question) return
+  422 naming the field instead of an unhandled 500.
+- A missing number or entity repeated in a claim is reported once.
+- CLI `--top-k` and `--port` are range-checked by argparse instead of
+  failing later with a traceback.
+
 - Ingesting the same document id twice in one batch no longer double
   counts the document or leaves chunk ids from the superseded version in
   the ingest report. The last version in the batch wins, and the report

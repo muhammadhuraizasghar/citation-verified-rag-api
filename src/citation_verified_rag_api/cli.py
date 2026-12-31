@@ -16,6 +16,20 @@ from .evaluation import run_evaluation
 from .pipeline import RagPipeline
 
 
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
+
+
+def _port(value: str) -> int:
+    number = int(value)
+    if not 1 <= number <= 65535:
+        raise argparse.ArgumentTypeError("port must be within 1-65535")
+    return number
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="citation-verified-rag-api",
@@ -27,17 +41,17 @@ def _build_parser() -> argparse.ArgumentParser:
         "eval", help="Run the labeled evaluation set over the sample corpus."
     )
     eval_parser.add_argument("--json", action="store_true", help="Emit JSON instead of a table.")
-    eval_parser.add_argument("--top-k", type=int, default=5, help="Retrieval depth (default 5).")
+    eval_parser.add_argument("--top-k", type=_positive_int, default=5, help="Retrieval depth (default 5).")
 
     query_parser = subparsers.add_parser(
         "query", help="Ask one question against the sample corpus."
     )
     query_parser.add_argument("question")
-    query_parser.add_argument("--top-k", type=int, default=5)
+    query_parser.add_argument("--top-k", type=_positive_int, default=5)
 
     serve_parser = subparsers.add_parser("serve", help="Serve the HTTP API with uvicorn.")
     serve_parser.add_argument("--host", default="127.0.0.1")
-    serve_parser.add_argument("--port", type=int, default=8000)
+    serve_parser.add_argument("--port", type=_port, default=8000)
     return parser
 
 
