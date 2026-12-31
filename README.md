@@ -123,7 +123,9 @@ curl -s localhost:8000/query -H 'content-type: application/json' \
 # {"abstained": true, "abstention_reason": "no_supporting_sentence", "answer": "", ...}
 ```
 
-Ingest your own documents (re-using an `id` replaces that document):
+Ingest your own documents (re-using an `id` replaces that document; if one
+batch repeats an `id`, the last version wins and the ingest report counts
+only that final version):
 
 ```bash
 curl -s localhost:8000/documents -H 'content-type: application/json' -d '{
@@ -277,10 +279,13 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-49 tests cover chunking offsets/overlap, TF-IDF and hashing retrieval,
+The suite covers chunking offsets/overlap, TF-IDF and hashing retrieval,
 verification (supported, paraphrased, unsupported, number mismatch, missing
 entity, negation), abstention behaviour, drop/flag policies with stub
-generators, evaluation metric math, CLI output, and the API via TestClient.
+generators, evaluation metric math, corpus JSON loading, the shared text
+utilities, CLI output, and the API via TestClient. The core tests need no
+FastAPI: `pytest -q --ignore=tests/test_api.py` runs them with only pytest
+installed.
 
 ## License
 
@@ -299,3 +304,30 @@ An abstention is an expected safety outcome, not by itself a server error: it me
 2. Check that the corpus actually contains material about the question; if it does not, index relevant source documents first.
 3. Rephrase the question using terms that appear in the source material, so retrieval can find supporting chunks.
 4. If the answer still abstains, read the explicit abstention reason in the response — it distinguishes weak retrieval from claims that failed verification.
+
+## FAQ
+
+**Why was my claim dropped when the words clearly match the source?**
+Word coverage is only one check. A claim is also rejected when a number in
+it does not appear in the cited evidence (equivalent writings such as
+`3.50`/`3.5`, `.5`/`0.5` and `1e6`/`1,000,000` do count as the same
+figure, but `-5` is not `5`), when a named entity is missing from the
+evidence, or when its negation flips against the best evidence sentence.
+The `reasons` field on each claim's verification result says which check
+fired.
+
+**How do I run it over my own documents?**
+Either `POST /documents` with `{"id", "title", "text"}` objects, or load a
+JSON file of the same shape in library use with `load_corpus_json` — see
+`examples/load_your_corpus.py`, which runs the full pipeline over
+`examples/sample_corpus.json` and accepts your file as an argument.
+Malformed entries fail fast, naming the entry index and field.
+
+**How should I read the evaluation metrics?**
+As regression signals on a small hand-labeled set, not as generalisation
+estimates. The corpus is 9 short documents, so retrieval recall saturates,
+and claim support is near-tautological while answers quote source
+sentences verbatim. The useful signals are abstention accuracy on the
+adversarial near-miss questions and whether a change moves any metric at
+all. See the Evaluation section for the honest reading, including the one
+known failure kept in the set on purpose.
