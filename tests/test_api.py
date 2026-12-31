@@ -102,3 +102,14 @@ def test_validation_errors(client):
         ).status_code
         == 422
     )
+
+
+def test_blank_fields_are_422_not_500(client):
+    # Whitespace-only values passed min_length=1 and crashed the
+    # pipeline with an unhandled ValueError (500).
+    assert client.post("/query", json={"question": "   "}).status_code == 422
+    for field in ("id", "title", "text"):
+        doc = {"id": "x", "title": "X", "text": "Some real text."}
+        doc[field] = "   "
+        response = client.post("/documents", json={"documents": [doc]})
+        assert response.status_code == 422, field

@@ -12,17 +12,34 @@ Importing this module requires FastAPI — the core package does not.
 from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .corpus import load_sample_corpus
 from .pipeline import RagPipeline
 from .types import Document
 
 
+def _non_blank(value: str) -> str:
+    # min_length=1 lets "   " through, and the pipeline then raises
+    # ValueError, which FastAPI surfaces as a 500. Reject blank strings
+    # at the boundary so clients get a 422 naming the field instead.
+    stripped = value.strip()
+    if not stripped:
+        raise ValueError("must not be blank")
+    return stripped
+
+
 class DocumentIn(BaseModel):
     id: str = Field(min_length=1, examples=["tarbela-dam"])
     title: str = Field(min_length=1, examples=["Tarbela Dam"])
     text: str = Field(min_length=1)
+
+    _check_id = field_validator("id", "title")(_non_blank)
+    # text keeps its internal/edge whitespace (chunk offsets index into
+    # it), so only reject it when nothing but whitespace was sent.
+    _check_text = field_validator("text")(
+        lambda value: value if value.strip() else _non_blank(value)
+    )
 
 
 class IngestRequest(BaseModel):
@@ -40,6 +57,8 @@ class QueryRequest(BaseModel):
     question: str = Field(min_length=1, examples=["When was Tarbela Dam completed?"])
     top_k: int | None = Field(default=None, ge=1, le=50)
     max_sentences: int | None = Field(default=None, ge=1, le=10)
+
+    _check_question = field_validator("question")(_non_blank)
 
 
 class VerificationOut(BaseModel):
