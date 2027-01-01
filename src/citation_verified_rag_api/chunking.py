@@ -74,11 +74,13 @@ def _overlap_tail(sentences: list[SentenceSpan], overlap_chars: int) -> list[Sen
     if overlap_chars == 0 or not sentences:
         return []
     tail: list[SentenceSpan] = []
+    # The tail's span runs from the candidate sentence to the end of the
+    # last sentence. Measuring to the end of the earliest sentence picked
+    # so far (tail[-1] while walking backwards) understates the span, so
+    # the overlap could grow far beyond overlap_chars.
+    tail_end = sentences[-1].end
     for sentence in reversed(sentences):
-        candidate_start = sentence.start
-        if tail and tail[-1].end - candidate_start > overlap_chars:
-            break
-        if not tail and sentence.end - sentence.start > overlap_chars:
+        if tail_end - sentence.start > overlap_chars:
             break
         tail.append(sentence)
     tail.reverse()

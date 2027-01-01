@@ -83,3 +83,20 @@ def test_sentence_splitter_handles_decimals_and_abbreviations():
     ]
     for span in spans:
         assert span.text == text[span.start : span.end]
+
+
+def test_overlap_never_exceeds_overlap_chars():
+    # Eight 40-char sentences, six to a chunk. The overlap tail used to
+    # measure its span to the wrong sentence end, repeating over 200
+    # chars of the previous chunk when overlap_chars was 90.
+    sentences = []
+    for i in range(8):
+        base = f"Sentence {i} discusses river flow"
+        sentences.append(base.ljust(39, "x") + ".")
+    assert all(len(s) == 40 for s in sentences)
+    doc = make_doc(" ".join(sentences))
+    chunks = chunk_document(doc, max_chars=250, overlap_chars=90)
+    assert len(chunks) >= 2
+    for previous, following in zip(chunks, chunks[1:]):
+        overlap = previous.end_offset - following.start_offset
+        assert 0 < overlap <= 90
