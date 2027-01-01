@@ -21,6 +21,12 @@ class Document:
     def __post_init__(self) -> None:
         if not self.id.strip():
             raise ValueError("document id must not be empty")
+        # "doc-1" and " doc-1 " would be two different documents, so a
+        # padded id silently defeats replace-by-id instead of updating.
+        if self.id != self.id.strip():
+            raise ValueError("document id must not have surrounding whitespace")
+        if not self.title.strip():
+            raise ValueError(f"document {self.id!r} has empty title")
         if not self.text.strip():
             raise ValueError(f"document {self.id!r} has empty text")
 
