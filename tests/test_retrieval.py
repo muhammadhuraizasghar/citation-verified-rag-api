@@ -95,3 +95,31 @@ def test_document_replacement_updates_index(pipeline):
     # from the replaced document alone (Mangla still mentions completion).
     chunks = pipeline.chunks_for_document("tarbela-dam")
     assert chunks is not None and "1976" not in chunks[0].text
+
+
+def test_failed_rebuild_keeps_previous_index():
+    # An embedder that dies on one text must not leave the index holding
+    # new chunks paired with the previous corpus's vectors.
+    class FlakyEmbedder(HashingEmbedder):
+        def embed(self, text):
+            if "boom" in text:
+                raise RuntimeError("embedding backend unavailable")
+            return super().embed(text)
+
+    index = VectorIndex(FlakyEmbedder(dimension=64))
+    good = chunk_document(
+        Document(id="good", title="Good", text="The Indus river flows south.")
+    )
+    index.rebuild(good)
+    bad = chunk_document(
+        Document(id="bad", title="Bad", text="This chunk says boom loudly.")
+    )
+    try:
+        index.rebuild(bad)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("rebuild should have raised")
+    assert len(index) == len(good)
+    results = index.search("Indus river", top_k=1)
+    assert results[0].chunk.document_id == "good"

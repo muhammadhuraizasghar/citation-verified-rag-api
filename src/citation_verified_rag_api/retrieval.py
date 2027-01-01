@@ -29,11 +29,19 @@ class VectorIndex:
         return len(self._chunks)
 
     def rebuild(self, chunks: list[Chunk]) -> None:
-        """Replace the index contents, re-fitting the embedder."""
-        self._chunks = list(chunks)
-        texts = [chunk.text for chunk in self._chunks]
+        """Replace the index contents, re-fitting the embedder.
+
+        The new vectors are built before any state is swapped in: if the
+        embedder fails partway (a hosted model timing out, say), the old
+        index keeps serving instead of leaving new chunks paired with
+        stale vectors from the previous corpus.
+        """
+        new_chunks = list(chunks)
+        texts = [chunk.text for chunk in new_chunks]
         self._embedder.fit(texts)
-        self._vectors = [self._embedder.embed(text) for text in texts]
+        new_vectors = [self._embedder.embed(text) for text in texts]
+        self._chunks = new_chunks
+        self._vectors = new_vectors
 
     def search(self, query: str, top_k: int = 5) -> list[ScoredChunk]:
         """Return the ``top_k`` chunks most similar to ``query``.
