@@ -59,6 +59,13 @@ class ExtractiveAnswerComposer:
     ) -> None:
         if not 0.0 <= min_question_coverage <= 1.0:
             raise ValueError("min_question_coverage must be within [0, 1]")
+        # A negative floor silently disables the matched-terms gate, and
+        # a duplicate_jaccard above 1 (or NaN) silently disables
+        # de-duplication, so overlapping chunks repeat the same sentence.
+        if min_matched_terms < 0:
+            raise ValueError("min_matched_terms must be >= 0")
+        if not 0.0 <= duplicate_jaccard <= 1.0:
+            raise ValueError("duplicate_jaccard must be within [0, 1]")
         self.min_question_coverage = min_question_coverage
         self.min_matched_terms = min_matched_terms
         self.duplicate_jaccard = duplicate_jaccard
