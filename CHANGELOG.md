@@ -7,6 +7,22 @@ Keep a Changelog, and versions follow semantic versioning.
 
 ### Fixed
 
+- Chunk overlap now stays within `overlap_chars`: the overlap tail
+  measured its span to the wrong sentence end and could repeat several
+  times the configured overlap from the previous chunk.
+- A failed index rebuild (for example a hosted embedder timing out)
+  keeps the previous index serving instead of pairing new chunks with
+  stale vectors.
+- `ExtractiveAnswerComposer` validates `min_matched_terms` and
+  `duplicate_jaccard` at construction; out-of-range values silently
+  disabled the matched-terms gate and sentence de-duplication.
+- Documents with a padded id (`" doc-1 "`) or a blank title are
+  rejected; a padded id was a different document from `"doc-1"`, which
+  silently defeated replace-by-id on re-ingest.
+- Negation detection recognises `n't` contractions such as "won't",
+  "wouldn't" and "couldn't", so the negation-parity check fires for
+  those claims instead of passing them as affirmative.
+
 - Explicit non-positive `top_k` / `max_sentences` query limits are now
   rejected instead of silently falling back to defaults, and
   `PipelineConfig` validates its thresholds and chunking parameters at

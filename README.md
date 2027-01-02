@@ -281,9 +281,10 @@ pytest -q
 
 The suite covers chunking offsets/overlap, TF-IDF and hashing retrieval,
 verification (supported, paraphrased, unsupported, number mismatch, missing
-entity, negation), abstention behaviour, drop/flag policies with stub
+entity, negation including `n't` contractions), abstention behaviour, drop/flag policies with stub
 generators, evaluation metric math, corpus JSON loading, the shared text
-utilities, CLI output, and the API via TestClient. The core tests need no
+utilities, answer-composer and document validation, CLI output, and
+the API via TestClient. The core tests need no
 FastAPI: `pytest -q --ignore=tests/test_api.py` runs them with only pytest
 installed.
 
