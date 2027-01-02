@@ -67,3 +67,15 @@ def test_split_sentences_offsets_reproduce_source():
 def test_split_sentences_empty_and_whitespace():
     assert split_sentences("") == []
     assert split_sentences("   \n  ") == []
+
+
+def test_negation_contractions_are_recognised():
+    for sentence in (
+        "The dam won't open this year.",
+        "The reservoir wouldn't fill.",
+        "It couldn't store more water.",
+        "The gates shouldn't be closed.",
+        "The level hasn't risen.",
+    ):
+        assert has_negation(sentence), sentence
+    assert not has_negation("The dam will open this year.")

@@ -186,4 +186,10 @@ def extract_entities(text: str) -> list[str]:
 
 
 def has_negation(text: str) -> bool:
-    return any(tok in NEGATION_WORDS for tok in tokenize(text))
+    # The n't suffix covers contractions the word list misses ("won't",
+    # "wouldn't", "couldn't", "shouldn't", "hasn't", ...): a claim that
+    # the dam "won't open" must register as negated against evidence
+    # saying it will, or the negation-parity check never fires.
+    return any(
+        tok in NEGATION_WORDS or tok.endswith("n't") for tok in tokenize(text)
+    )
